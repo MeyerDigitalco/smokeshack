@@ -1,9 +1,6 @@
 const SITE = {
   whatsapp: "27605375032",
   deliveryFee: 35,
-  shop: { lat: -25.69125, lon: 27.2176 },
-  address: "14 Swartbos Avenue, Protea Park, Rustenburg",
-  mapUrl: "https://www.google.com/maps/search/?api=1&query=14+Swartbos+Avenue%2C+Protea+Park%2C+Rustenburg",
   hours: []
 };
 
@@ -48,8 +45,6 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 })();
 
 (() => {
-  if (SITE.address) $("[data-address]").textContent = SITE.address;
-  if (SITE.mapUrl) { const m = $("[data-map]"); m.href = SITE.mapUrl; m.hidden = false; }
   if (SITE.hours.length) {
     $("[data-hours]").innerHTML = SITE.hours.map(([d, t]) => `<li><span>${d}</span><b>${t}</b></li>`).join("");
   }
@@ -211,7 +206,7 @@ $$("[data-smoke]").forEach(c => {
   const count = () => cart.reduce((n, i) => n + i.q, 0);
   const subtotal = () => cart.reduce((n, i) => n + i.q * i.p, 0);
   const delivering = () => form.elements.mode.value === "deliver";
-  const fee = () => (delivering() && cart.length ? SITE.deliveryFee : 0);
+  const fee = () => (delivering() && cart.length ? +(form.elements.zone.value || SITE.deliveryFee) : 0);
   const total = () => subtotal() + fee();
 
   const render = () => {
@@ -237,6 +232,7 @@ $$("[data-smoke]").forEach(c => {
     }
     timeWrap.hidden = hasPre;
     feeRow.hidden = !fee();
+    $("[data-fee-amt]").textContent = rand(fee() || SITE.deliveryFee);
     lines.innerHTML = cart.map((i, k) => `
       <li class="line">
         <span class="line__name">${i.n}</span>
@@ -302,8 +298,7 @@ $$("[data-smoke]").forEach(c => {
       "",
       ...cart.map(i => `${i.q} x ${i.n} (${i.pre ? "about " : ""}${rand(i.p * i.q)})${i.x && i.x.length ? `\n   extra ${i.x.join(", ").toLowerCase()}` : ""}`),
       "",
-      ...(fee() ? [`Delivery fee: from ${rand(fee())}, final fee by distance`] : []),
-      ...(fee() && dist ? [`Distance: about ${dist.km.toFixed(1)} km${dist.exact ? "" : " (suburb estimate)"}`] : []),
+      ...(fee() ? [`Delivery: ${form.elements.zone.selectedOptions[0].textContent}`] : []),
       `Total: ${cart.some(i => i.pre) ? "about " : ""}${rand(total())}`,
       ...(cart.some(i => i.pre) ? [`Deposit (50% of brisket): about ${rand(Math.ceil(cart.filter(i => i.pre).reduce((n, i) => n + i.q * i.p, 0) / 2))}, please send payment details`] : []),
       ...(cart.some(i => i.pre) && d.get("when") ? [`PRE-ORDER for: ${new Date(d.get("when")).toLocaleString("en-ZA", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`] : []),
@@ -324,75 +319,8 @@ $$("[data-smoke]").forEach(c => {
     form.elements.address.required = d;
     timeLabel.textContent = d ? "Delivery time" : "Collection time";
   };
-  form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } });
+  form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
 
-  const distBtn = $("[data-dist-btn]"), distOut = $("[data-dist-out]");
-  let dist = null, lastAsk = 0, distTimer;
-  const km = (a, b) => {
-    const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
-    return 6371 * 2 * Math.asin(Math.sqrt(h)) * 1.3;
-  };
-  const seen = new Map();
-  const geocode = q => {
-    if (!seen.has(q)) seen.set(q, lookup(q).catch(e => { seen.delete(q); throw e; }));
-    return seen.get(q);
-  };
-  const lookup = async q => {
-    const wait = 1100 - (Date.now() - lastAsk);
-    if (wait > 0) await new Promise(r => setTimeout(r, wait));
-    lastAsk = Date.now();
-    const u = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=za&viewbox=27.05,-25.55,27.45,-25.85&q=" + encodeURIComponent(q);
-    const res = await fetch(u, { headers: { "Accept-Language": "en" } });
-    if (!res.ok) throw new Error("lookup failed");
-    const [hit] = await res.json();
-    return hit ? { lat: +hit.lat, lon: +hit.lon } : null;
-  };
-  const checkDistance = async () => {
-    const street = form.elements.address.value.trim(), suburb = form.elements.suburb.value.trim();
-    if (!street && !suburb) { distOut.className = "dist__out"; distOut.textContent = "Add your street address or suburb first."; return; }
-    distBtn.disabled = true;
-    distOut.className = "dist__out";
-    distOut.textContent = "Finding you on the map...";
-    try {
-      let spot = street ? await geocode([street, suburb, "Rustenburg"].filter(Boolean).join(", ")) : null, exact = !!spot;
-      if (!spot && suburb) spot = await geocode(`${suburb}, Rustenburg`);
-      if (!spot) { dist = null; distOut.textContent = "We couldn't find that on the map. No problem, we'll confirm the distance on WhatsApp."; return; }
-      dist = { km: km(SITE.shop, spot), exact };
-      const far = dist.km > 25;
-      distOut.className = "dist__out" + (far ? " warn" : "");
-      distOut.innerHTML = far
-        ? `About <b>${dist.km.toFixed(1)} km</b> away. That may be outside our delivery area; we'll confirm on WhatsApp.`
-        : `About <b>${dist.km.toFixed(1)} km</b> from the Shack${exact ? "" : " (based on your suburb)"}. Final fee confirmed on WhatsApp.`;
-      track("distance_check", { km: Math.round(dist.km), exact });
-    } catch {
-      dist = null;
-      distOut.textContent = "Couldn't check the distance right now. We'll confirm it on WhatsApp.";
-    } finally {
-      distBtn.disabled = false;
-    }
-  };
-  distBtn.addEventListener("click", checkDistance);
-
-  const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");
-  if (wSel) {
-    const per = 350;
-    const kg = () => +wSel.value;
-    const show = () => { wEst.textContent = rand(Math.round(kg() * per)); };
-    wSel.addEventListener("change", show);
-    show();
-    wAdd.addEventListener("click", () => {
-      const w = kg();
-      add(`Whole Piece Brisket, about ${w} kg`, Math.round(w * per), true);
-      open();
-    });
-  }
-  form.addEventListener("input", e => { if (e.target.name === "address" || e.target.name === "suburb") dist = null; });
-  form.addEventListener("change", e => {
-    if (e.target.name !== "address" && e.target.name !== "suburb") return;
-    clearTimeout(distTimer);
-    distTimer = setTimeout(checkDistance, 300);
-  });
   syncMode();
 
   render();
