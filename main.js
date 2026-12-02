@@ -321,6 +321,20 @@ $$("[data-smoke]").forEach(c => {
   };
   form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
 
+  const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");
+  if (wSel) {
+    const per = 450;
+    const kg = () => +wSel.value;
+    const show = () => { wEst.textContent = rand(Math.round(kg() * per)); };
+    wSel.addEventListener("change", show);
+    show();
+    wAdd.addEventListener("click", () => {
+      const w = kg();
+      add(`Whole Piece Brisket, about ${w} kg`, Math.round(w * per), true);
+      open();
+    });
+  }
+
   syncMode();
 
   render();
