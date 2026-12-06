@@ -202,6 +202,53 @@ $$("[data-smoke]").forEach(c => {
   const rand = n => "R" + n.toLocaleString("en-ZA");
   let toastT;
 
+  const HOURS = { 1: [600, 1140], 2: [600, 1140], 3: [600, 1140], 4: [600, 1140], 5: [600, 1140], 6: [600, 1020] };
+  const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const LEAD = 30, STEP = 15;
+  const sast = (t = Date.now()) => { const d = new Date(t + 7200e3); return { d: d.getUTCDate(), m: d.getUTCMonth(), w: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+  const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const slotSel = $("[data-slots]"), status = $("[data-status]");
+
+  const slots = () => {
+    const now = sast(), today = HOURS[now.w], days = [];
+    const asap = today && now.min >= today[0] && now.min + LEAD <= today[1];
+    for (let k = 0; k < 8 && days.length < 2; k++) {
+      const x = sast(Date.now() + k * 864e5), h = HOURS[x.w];
+      if (!h) continue;
+      const from = k ? h[0] : Math.max(h[0], Math.ceil((now.min + LEAD) / STEP) * STEP);
+      const times = [];
+      for (let t = from; t <= h[1]; t += STEP) times.push(hhmm(t));
+      if (!times.length) continue;
+      const date = `${DAYS[x.w]} ${x.d} ${MONTHS[x.m]}`;
+      days.push({ label: k === 0 ? `Today, ${date}` : k === 1 ? `Tomorrow, ${date}` : date, short: k === 0 ? "today" : k === 1 ? "tomorrow" : `${DAYS[x.w]} ${x.d} ${MONTHS[x.m]}`, tag: k === 0 ? "Today" : k === 1 ? "Tomorrow" : `${DAYS[x.w].slice(0, 3)} ${x.d} ${MONTHS[x.m].slice(0, 3)}`, times });
+    }
+    const prev = slotSel.value;
+    slotSel.innerHTML = (asap ? `<option value="ASAP (about 30 min)">ASAP (about 30 min)</option>` : "") +
+      days.map(g => `<optgroup label="${g.label}">${g.times.map(t => `<option value="${g.label}, ${t}">${g.tag}, ${t}</option>`).join("")}</optgroup>`).join("");
+    if ([...slotSel.options].some(o => o.value === prev)) slotSel.value = prev;
+    else if (prev && prev !== "ASAP (about 30 min)") slotSel.dataset.lost = "1";
+    const first = days[0];
+    status.innerHTML = asap
+      ? `<b>Open now</b> until ${hhmm(today[1])}. Order ASAP or pick a later slot.`
+      : today && now.min >= today[0] && now.min < today[1]
+        ? `<b>Last orders have passed</b> for today. Pick a slot for ${first ? first.short : "our next open day"}.`
+        : `<b>Closed right now.</b> Pick a slot from ${first ? `${first.short} at ${first.times[0]}` : "our next open day"} and we'll have it ready.`;
+    status.classList.toggle("is-open", !!asap);
+    return prev;
+  };
+
+  const checkWhen = () => {
+    const el = form.elements.when, v = el.value;
+    let msg = "";
+    if (v) {
+      const [dt, tm] = v.split("T"), [y, mo, d] = dt.split("-").map(Number), [hh, mm] = tm.split(":").map(Number);
+      const h = HOURS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()], t = hh * 60 + mm;
+      if (!h || t < h[0] || t > h[1]) msg = "Pick a time in our trading hours: Monday to Friday 10:00 to 19:00, Saturday 10:00 to 17:00.";
+    }
+    el.setCustomValidity(msg);
+  };
+
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch {} };
   const count = () => cart.reduce((n, i) => n + i.q, 0);
   const subtotal = () => cart.reduce((n, i) => n + i.q * i.p, 0);
@@ -230,7 +277,10 @@ $$("[data-smoke]").forEach(c => {
       const pad = v => String(v).padStart(2, "0");
       form.elements.when.min = `${min.getFullYear()}-${pad(min.getMonth() + 1)}-${pad(min.getDate())}T${pad(min.getHours())}:${pad(min.getMinutes())}`;
     }
+    checkWhen();
     timeWrap.hidden = hasPre;
+    slotSel.required = !hasPre;
+    slots();
     feeRow.hidden = !fee();
     $("[data-fee-amt]").textContent = rand(fee() || SITE.deliveryFee);
     lines.innerHTML = cart.map((i, k) => `
@@ -261,7 +311,7 @@ $$("[data-smoke]").forEach(c => {
     track("add_to_order", { item: n, price: p });
   };
 
-  const open = () => { track("open_order", { items: count(), total: total() }); drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden"; setTimeout(() => $(".drawer__x").focus(), 50); };
+  const open = () => { slots(); track("open_order", { items: count(), total: total() }); drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden"; setTimeout(() => $(".drawer__x").focus(), 50); };
   const close = () => { drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; };
 
   document.addEventListener("click", e => {
@@ -291,6 +341,10 @@ $$("[data-smoke]").forEach(c => {
   addEventListener("keydown", e => { if (e.key === "Escape" && drawer.classList.contains("open")) close(); });
 
   send.addEventListener("click", () => {
+    if (!cart.some(i => i.pre)) {
+      slots();
+      if (slotSel.dataset.lost) { say("That time slot has passed, please pick another"); slotSel.focus(); return; }
+    }
     if (!form.reportValidity()) return;
     const d = new FormData(form);
     const msg = [
@@ -304,8 +358,8 @@ $$("[data-smoke]").forEach(c => {
       ...(cart.some(i => i.pre) && d.get("when") ? [`PRE-ORDER for: ${new Date(d.get("when")).toLocaleString("en-ZA", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`] : []),
       `Name: ${d.get("name")}`,
       ...(d.get("mode") === "deliver"
-        ? ["DELIVERY", `Address: ${d.get("address").trim()}${d.get("suburb") ? ", " + d.get("suburb") : ""}, Rustenburg`, ...(cart.some(i => i.pre) ? [] : [`Delivery time: ${d.get("time") || "ASAP"}`])]
-        : ["COLLECTION", ...(cart.some(i => i.pre) ? [] : [`Collection time: ${d.get("time") || "ASAP"}`])]),
+        ? ["DELIVERY", `Address: ${d.get("address").trim()}${d.get("suburb") ? ", " + d.get("suburb") : ""}, Rustenburg`, ...(cart.some(i => i.pre) ? [] : [`Delivery time: ${d.get("time")}`])]
+        : ["COLLECTION", ...(cart.some(i => i.pre) ? [] : [`Collection time: ${d.get("time")}`])]),
       d.get("notes") ? `Notes: ${d.get("notes")}` : ""
     ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n").trim();
     track("order_sent", { mode: d.get("mode"), items: count(), total: total() });
@@ -319,6 +373,9 @@ $$("[data-smoke]").forEach(c => {
     form.elements.address.required = d;
     timeLabel.textContent = d ? "Delivery time" : "Collection time";
   };
+  form.elements.when.addEventListener("input", checkWhen);
+  slotSel.addEventListener("change", () => { delete slotSel.dataset.lost; });
+  setInterval(() => { if (drawer.classList.contains("open")) slots(); }, 60e3);
   form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
 
   const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");

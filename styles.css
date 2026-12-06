@@ -420,3 +420,4 @@ html.prelaunch .launch{display:flex;flex-direction:column;padding-bottom:28px}
 .visit__map{margin:0 0 40px;border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 1px var(--line);height:340px;background:#1b1511}
 .visit__map iframe{width:100%;height:100%;border:0;display:block;filter:grayscale(.35) contrast(1.05)}
 .hours li b{white-space:nowrap;text-align:right}
+.shop-status{margin:0;padding:10px 12px;border-radius:10px;background:rgba(239,230,214,.06);border:1px solid rgba(239,230,214,.12);font:400 14px/1.4 var(--body);color:#cfc3b0}.shop-status b{color:#e8a25a}.shop-status.is-open b{color:#7fd08a}
