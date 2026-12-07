@@ -421,3 +421,22 @@ html.prelaunch .launch{display:flex;flex-direction:column;padding-bottom:28px}
 .visit__map iframe{width:100%;height:100%;border:0;display:block;filter:grayscale(.35) contrast(1.05)}
 .hours li b{white-space:nowrap;text-align:right}
 .shop-status{margin:0;padding:10px 12px;border-radius:10px;background:rgba(239,230,214,.06);border:1px solid rgba(239,230,214,.12);font:400 14px/1.4 var(--body);color:#cfc3b0}.shop-status b{color:#e8a25a}.shop-status.is-open b{color:#7fd08a}
+.plate{grid-template-columns:1fr 1.05fr}
+.plate__board{position:relative;padding:clamp(28px,4vw,48px);border-radius:16px;background:radial-gradient(120% 90% at 0% 0%,rgba(226,87,43,.16),transparent 60%),linear-gradient(180deg,#17110c,#0b0907);box-shadow:0 0 0 1px var(--line),0 30px 60px -30px rgba(0,0,0,.8)}
+.plate__kicker{margin:0;font:400 clamp(30px,3.6vw,44px)/1 "Caveat Brush",cursive;color:var(--gold-hi)}
+.plate__list{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:0}
+.plate__list li{display:grid;gap:4px;padding:16px 0 16px 30px;border-top:1px dashed rgba(239,230,214,.14);position:relative}
+.plate__list li::before{content:"★";position:absolute;left:0;top:17px;color:var(--gold-hi);font-size:15px}
+.plate__list b{font:600 clamp(18px,2vw,22px)/1.15 var(--label);letter-spacing:.04em;text-transform:uppercase;color:var(--text)}
+.plate__list span{font-size:15px;line-height:1.45;color:#a89a85}
+.plate__pick{margin:6px 0;padding:16px 14px 16px 44px!important;border:0!important;border-radius:10px;background:rgba(226,87,43,.1);box-shadow:inset 0 0 0 1px rgba(226,87,43,.45)}
+.plate__pick::before{left:14px!important;color:#ff8a3d!important}
+.plate__pick b{color:#ff8a3d}
+.plate__pick span{color:#efe6d6}
+.plate__sign{margin:18px 0 0;text-align:right;font:400 26px/1 "Caveat Brush",cursive;color:#a89a85}
+@media (max-width:980px){.plate{grid-template-columns:1fr}.plate .plate__media{display:contents}.plate__photo{order:-2}.plate .whole__copy{order:-1}}
+.plate__media{display:grid;gap:14px}
+.plate__photo{position:relative;margin:0;border-radius:16px;overflow:hidden;aspect-ratio:3/2;box-shadow:0 0 0 1px var(--line),0 30px 60px -30px rgba(0,0,0,.8)}
+.plate__photo img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.plate__photo:hover img{transform:scale(1.04)}
+.plate__photo figcaption{position:absolute;right:10px;bottom:10px;padding:5px 10px;border-radius:999px;background:rgba(11,9,7,.72);font:600 11px/1 var(--label);letter-spacing:.16em;text-transform:uppercase;color:#cfc3b0}

@@ -206,17 +206,19 @@ $$("[data-smoke]").forEach(c => {
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const LEAD = 30, STEP = 15;
-  const sast = (t = Date.now()) => { const d = new Date(t + 7200e3); return { d: d.getUTCDate(), m: d.getUTCMonth(), w: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+  const sast = (t = Date.now()) => { const d = new Date(t + 7200e3); return { key: d.toISOString().slice(0, 10), d: d.getUTCDate(), m: d.getUTCMonth(), w: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
   const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const slotSel = $("[data-slots]"), status = $("[data-status]");
 
+  const lead = () => Math.max(LEAD, ...cart.map(i => i.l || 0));
   const slots = () => {
-    const now = sast(), today = HOURS[now.w], days = [];
-    const asap = today && now.min >= today[0] && now.min + LEAD <= today[1];
-    for (let k = 0; k < 8 && days.length < 2; k++) {
+    const now = sast(), today = HOURS[now.w], days = [], L = lead(), launch = cart.reduce((a, i) => (i.f && i.f > a ? i.f : a), "");
+    const asapText = L > LEAD ? "ASAP (about 1 hour)" : "ASAP (about 30 min)";
+    const asap = (!launch || now.key >= launch) && today && now.min >= today[0] && now.min + L <= today[1];
+    for (let k = 0; k < 14 && days.length < 2; k++) {
       const x = sast(Date.now() + k * 864e5), h = HOURS[x.w];
-      if (!h) continue;
-      const from = k ? h[0] : Math.max(h[0], Math.ceil((now.min + LEAD) / STEP) * STEP);
+      if (!h || (launch && x.key < launch)) continue;
+      const from = k ? h[0] : Math.max(h[0], Math.ceil((now.min + L) / STEP) * STEP);
       const times = [];
       for (let t = from; t <= h[1]; t += STEP) times.push(hhmm(t));
       if (!times.length) continue;
@@ -224,12 +226,14 @@ $$("[data-smoke]").forEach(c => {
       days.push({ label: k === 0 ? `Today, ${date}` : k === 1 ? `Tomorrow, ${date}` : date, short: k === 0 ? "today" : k === 1 ? "tomorrow" : `${DAYS[x.w]} ${x.d} ${MONTHS[x.m]}`, tag: k === 0 ? "Today" : k === 1 ? "Tomorrow" : `${DAYS[x.w].slice(0, 3)} ${x.d} ${MONTHS[x.m].slice(0, 3)}`, times });
     }
     const prev = slotSel.value;
-    slotSel.innerHTML = (asap ? `<option value="ASAP (about 30 min)">ASAP (about 30 min)</option>` : "") +
+    slotSel.innerHTML = (asap ? `<option value="${asapText}">${asapText}</option>` : "") +
       days.map(g => `<optgroup label="${g.label}">${g.times.map(t => `<option value="${g.label}, ${t}">${g.tag}, ${t}</option>`).join("")}</optgroup>`).join("");
     if ([...slotSel.options].some(o => o.value === prev)) slotSel.value = prev;
-    else if (prev && prev !== "ASAP (about 30 min)") slotSel.dataset.lost = "1";
+    else if (prev && !prev.startsWith("ASAP")) slotSel.dataset.lost = "1";
     const first = days[0];
-    status.innerHTML = asap
+    status.innerHTML = launch && now.key < launch && first
+      ? `<b>Chuck and Pap starts Tuesday 8 December.</b> Pick a slot from ${first.short} at ${first.times[0]}.`
+      : asap
       ? `<b>Open now</b> until ${hhmm(today[1])}. Order ASAP or pick a later slot.`
       : today && now.min >= today[0] && now.min < today[1]
         ? `<b>Last orders have passed</b> for today. Pick a slot for ${first ? first.short : "our next open day"}.`
@@ -303,9 +307,9 @@ $$("[data-smoke]").forEach(c => {
     toastT = setTimeout(() => toast.classList.remove("show"), 1800);
   };
 
-  const add = (n, p, pre = false) => {
+  const add = (n, p, pre = false, l = 0, from = "") => {
     const f = cart.find(i => i.n === n);
-    f ? f.q++ : cart.push(pre ? { n, p, q: 1, pre: true } : { n, p, q: 1 });
+    f ? f.q++ : cart.push(pre ? { n, p, q: 1, pre: true } : l ? { n, p, q: 1, l, ...(from ? { f: from } : {}) } : { n, p, q: 1 });
     save(); render();
     say(`Added <b>${n}</b>`);
     track("add_to_order", { item: n, price: p });
@@ -377,6 +381,9 @@ $$("[data-smoke]").forEach(c => {
   slotSel.addEventListener("change", () => { delete slotSel.dataset.lost; });
   setInterval(() => { if (drawer.classList.contains("open")) slots(); }, 60e3);
   form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
+
+  const cSide = $("[data-chuck-side]"), cAdd = $("[data-chuck-add]");
+  if (cAdd) cAdd.addEventListener("click", () => { add(`Smoked Chuck plate with ${cSide.value}`, 250, false, 60, "2026-12-08"); open(); });
 
   const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");
   if (wSel) {
