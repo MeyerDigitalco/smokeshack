@@ -307,6 +307,18 @@ $$("[data-smoke]").forEach(c => {
     toastT = setTimeout(() => toast.classList.remove("show"), 1800);
   };
 
+  const SOLD_OUT = { match: /brisket/i, until: Date.parse("2026-12-09T10:00:00+02:00") };
+  const soldOut = n => Date.now() < SOLD_OUT.until && SOLD_OUT.match.test(n);
+  $$("[data-add]").forEach(b => {
+    if (!soldOut(b.dataset.add)) return;
+    b.disabled = true;
+    b.classList.add("is-out");
+    b.setAttribute("aria-label", `${b.dataset.add} is sold out until tomorrow`);
+    if (!b.classList.contains("add--sm")) b.textContent = "Sold out";
+    const row = b.closest(".item");
+    if (row) row.classList.add("item--out"), row.querySelector(".item__name").insertAdjacentHTML("beforeend", ' <em class="out-tag">Back tomorrow</em>');
+  });
+
   const add = (n, p, pre = false, l = 0, from = "") => {
     const f = cart.find(i => i.n === n);
     f ? f.q++ : cart.push(pre ? { n, p, q: 1, pre: true } : l ? { n, p, q: 1, l, ...(from ? { f: from } : {}) } : { n, p, q: 1 });
@@ -321,6 +333,7 @@ $$("[data-smoke]").forEach(c => {
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-add]");
     if (a) {
+      if (soldOut(a.dataset.add)) return say("Sold out until tomorrow");
       add(a.dataset.add, +a.dataset.price);
       a.classList.add("added");
       setTimeout(() => a.classList.remove("added"), 600);
@@ -345,6 +358,8 @@ $$("[data-smoke]").forEach(c => {
   addEventListener("keydown", e => { if (e.key === "Escape" && drawer.classList.contains("open")) close(); });
 
   send.addEventListener("click", () => {
+    const gone = cart.filter(i => !i.pre && soldOut(i.n));
+    if (gone.length) { cart = cart.filter(i => !gone.includes(i)); save(); render(); return say(`${gone.map(i => i.n).join(", ")} sold out until tomorrow, removed from your order`); }
     if (!cart.some(i => i.pre)) {
       slots();
       if (slotSel.dataset.lost) { say("That time slot has passed, please pick another"); slotSel.focus(); return; }

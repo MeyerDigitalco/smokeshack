@@ -440,3 +440,8 @@ html.prelaunch .launch{display:flex;flex-direction:column;padding-bottom:28px}
 .plate__photo img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
 .plate__photo:hover img{transform:scale(1.04)}
 .plate__photo figcaption{position:absolute;right:10px;bottom:10px;padding:5px 10px;border-radius:999px;background:rgba(11,9,7,.72);font:600 11px/1 var(--label);letter-spacing:.16em;text-transform:uppercase;color:#cfc3b0}
+.add.is-out,.add.is-out:hover{border-color:rgba(239,230,214,.18);background:transparent;color:#7d7262;cursor:not-allowed;letter-spacing:.14em}
+.add--sm.is-out::after{content:"";position:absolute;width:20px;height:2px;background:#7d7262;transform:rotate(-45deg)}
+.add--sm.is-out{position:relative;color:transparent}
+.item--out .item__price{color:#7d7262;text-decoration:line-through}
+.out-tag{display:inline-block;margin-left:6px;padding:3px 8px;border-radius:999px;background:rgba(226,87,43,.16);color:#ff8a3d;font:700 11px/1 var(--label);letter-spacing:.14em;font-style:normal;vertical-align:middle}
