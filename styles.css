@@ -445,3 +445,6 @@ html.prelaunch .launch{display:flex;flex-direction:column;padding-bottom:28px}
 .add--sm.is-out{position:relative;color:transparent}
 .item--out .item__price{color:#7d7262;text-decoration:line-through}
 .out-tag{display:inline-block;margin-left:6px;padding:3px 8px;border-radius:999px;background:rgba(226,87,43,.16);color:#ff8a3d;font:700 11px/1 var(--label);letter-spacing:.14em;font-style:normal;vertical-align:middle}
+.plate--flip{grid-template-columns:1.05fr 1fr}.plate--flip .plate__media{order:2}
+.plate--flip .whole__order .btn{margin:0}
+@media (max-width:980px){.plate--flip{grid-template-columns:1fr}.plate--flip .plate__media{order:0}}
