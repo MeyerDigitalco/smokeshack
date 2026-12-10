@@ -192,6 +192,8 @@ $$("[data-smoke]").forEach(c => {
 (() => {
   const KEY = "smokeshack-order";
   const EXTRAS = ["Jalapeños", "Sweet peppadews", "Grilled onion"];
+  const DRINKS = [...new Set($$("[data-drink]").map(b => b.dataset.add))];
+  const isDrink = n => DRINKS.some(d => n === d || n.startsWith(`${d} (`));
   let cart = [];
   try { cart = JSON.parse(localStorage.getItem(KEY)) || []; } catch { cart = []; }
 
@@ -260,6 +262,7 @@ $$("[data-smoke]").forEach(c => {
   const fee = () => (delivering() && cart.length ? +(form.elements.zone.value || SITE.deliveryFee) : 0);
   const total = () => subtotal() + fee();
 
+  const upsell = $("[data-upsell]"), upTotal = $("[data-upsell-total]");
   const render = () => {
     const n = count();
     $$("[data-cart-count]").forEach(b => {
@@ -293,11 +296,12 @@ $$("[data-smoke]").forEach(c => {
         <b class="line__sum">${rand(i.q * i.p)}</b>
         <span class="qty"><button type="button" data-dec="${k}" aria-label="One less">−</button><b>${i.q}</b><button type="button" data-inc="${k}" aria-label="One more">+</button></span>
         <button class="line__rm" type="button" data-rm="${k}">Remove</button>
-        <div class="extras" role="group" aria-label="${i.pre ? "Pre-order" : "Free extras"} for ${i.n}">
+        ${isDrink(i.n) ? "" : `<div class="extras" role="group" aria-label="${i.pre ? "Pre-order" : "Free extras"} for ${i.n}">
           ${i.pre ? `<span class="extras__label">Pre-order, priced by weight</span>` : `<span class="extras__label">Free extras${i.q > 1 ? " (each)" : ""}</span>`}
           ${i.pre ? "" : EXTRAS.map(x => `<button type="button" class="extra${(i.x || []).includes(x) ? " on" : ""}" data-extra="${k}" data-x="${x}" aria-pressed="${(i.x || []).includes(x)}">+ ${x}</button>`).join("")}
-        </div>
+        </div>`}
       </li>`).join("");
+    upTotal.textContent = $("[data-total]").textContent;
   };
 
   const say = (html) => {
@@ -328,13 +332,16 @@ $$("[data-smoke]").forEach(c => {
   };
 
   const open = () => { slots(); track("open_order", { items: count(), total: total() }); drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden"; setTimeout(() => $(".drawer__x").focus(), 50); };
-  const close = () => { drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; };
+  const close = () => { upsell.hidden = true; drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); document.body.style.overflow = ""; };
 
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-add]");
     if (a) {
       if (soldOut(a.dataset.add)) return say("Sold out until tomorrow");
-      add(a.dataset.add, +a.dataset.price);
+      const opt = a.closest(".item") && a.closest(".item").querySelector(".item__opt");
+      const name = opt ? `${a.dataset.add} (${opt.value})` : a.dataset.add;
+      add(name, +a.dataset.price);
+      if (a.closest("[data-upsell]")) say(`${name} added`);
       a.classList.add("added");
       setTimeout(() => a.classList.remove("added"), 600);
       return;
@@ -357,6 +364,8 @@ $$("[data-smoke]").forEach(c => {
 
   addEventListener("keydown", e => { if (e.key === "Escape" && drawer.classList.contains("open")) close(); });
 
+  let upsold = false;
+  $$("[data-upsell-go]").forEach(b => b.addEventListener("click", () => { upsell.hidden = true; track("upsell_done", { drinks: cart.filter(i => isDrink(i.n)).length }); send.click(); }));
   send.addEventListener("click", () => {
     const gone = cart.filter(i => !i.pre && soldOut(i.n));
     if (gone.length) { cart = cart.filter(i => !gone.includes(i)); save(); render(); return say(`${gone.map(i => i.n).join(", ")} sold out until tomorrow, removed from your order`); }
@@ -365,6 +374,13 @@ $$("[data-smoke]").forEach(c => {
       if (slotSel.dataset.lost) { say("That time slot has passed, please pick another"); slotSel.focus(); return; }
     }
     if (!form.reportValidity()) return;
+    if (!upsold && !cart.some(i => isDrink(i.n))) {
+      upsold = true;
+      upsell.hidden = false;
+      track("upsell_shown");
+      setTimeout(() => upsell.querySelector(".add").focus(), 50);
+      return;
+    }
     const d = new FormData(form);
     const msg = [
       "Howdy Smoke Shack! New order:",
