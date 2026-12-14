@@ -311,8 +311,8 @@ $$("[data-smoke]").forEach(c => {
     toastT = setTimeout(() => toast.classList.remove("show"), 1800);
   };
 
-  const SOLD_OUT = { match: /brisket/i, until: Date.parse("2026-12-09T10:00:00+02:00") };
-  const soldOut = n => Date.now() < SOLD_OUT.until && SOLD_OUT.match.test(n);
+  const SOLD_OUT = [{ match: /pork|chuck/i, until: Date.parse("2026-12-15T10:00:00+02:00") }];
+  const soldOut = n => SOLD_OUT.some(r => Date.now() < r.until && r.match.test(n));
   $$("[data-add]").forEach(b => {
     if (!soldOut(b.dataset.add)) return;
     b.disabled = true;
@@ -414,6 +414,7 @@ $$("[data-smoke]").forEach(c => {
   form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
 
   const cSide = $("[data-chuck-side]"), cAdd = $("[data-chuck-add]");
+  if (cAdd && soldOut("Smoked Chuck plate")) { cAdd.disabled = true; cAdd.classList.add("is-out"); cAdd.textContent = "Sold out today, back tomorrow"; cSide.disabled = true; }
   if (cAdd) cAdd.addEventListener("click", () => { add(`Smoked Chuck plate with ${cSide.value}`, 250, false, 60, "2026-12-08"); open(); });
 
   const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");
