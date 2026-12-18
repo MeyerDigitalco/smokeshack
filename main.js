@@ -311,7 +311,7 @@ $$("[data-smoke]").forEach(c => {
     toastT = setTimeout(() => toast.classList.remove("show"), 1800);
   };
 
-  const SOLD_OUT = [{ match: /pork/i, until: Date.parse("2026-12-15T10:00:00+02:00") }, { match: /chuck/i, until: Infinity }];
+  const SOLD_OUT = [{ match: /brisket/i, until: Date.parse("2026-12-19T10:00:00+02:00") }, { match: /chuck/i, until: Infinity }];
   const soldOut = n => SOLD_OUT.some(r => Date.now() < r.until && r.match.test(n));
   $$("[data-add]").forEach(b => {
     if (!soldOut(b.dataset.add)) return;
