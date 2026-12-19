@@ -311,16 +311,25 @@ $$("[data-smoke]").forEach(c => {
     toastT = setTimeout(() => toast.classList.remove("show"), 1800);
   };
 
-  const SOLD_OUT = [{ match: /brisket/i, until: Date.parse("2026-12-19T10:00:00+02:00") }, { match: /chuck/i, until: Infinity }];
-  const soldOut = n => SOLD_OUT.some(r => Date.now() < r.until && r.match.test(n));
+  const SOLD_OUT = [{ match: /brisket/i, until: Date.parse("2026-12-21T10:00:00+02:00") }, { match: /chuck/i, until: Infinity }];
+  const outRule = n => SOLD_OUT.find(r => Date.now() < r.until && r.match.test(n));
+  const soldOut = n => !!outRule(n);
+  const backWhen = n => {
+    const r = outRule(n);
+    if (!r || r.until === Infinity) return "";
+    const day = t => new Date(t + 7200e3).toISOString().slice(0, 10);
+    if (day(r.until) === day(Date.now() + 864e5)) return "tomorrow";
+    return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(r.until + 7200e3).getUTCDay()];
+  };
+  const outMsg = n => (backWhen(n) ? `sold out until ${backWhen(n)}` : "sold out");
   $$("[data-add]").forEach(b => {
     if (!soldOut(b.dataset.add)) return;
     b.disabled = true;
     b.classList.add("is-out");
-    b.setAttribute("aria-label", `${b.dataset.add} is sold out until tomorrow`);
+    b.setAttribute("aria-label", `${b.dataset.add} is ${outMsg(b.dataset.add)}`);
     if (!b.classList.contains("add--sm")) b.textContent = "Sold out";
     const row = b.closest(".item");
-    if (row) row.classList.add("item--out"), row.querySelector(".item__name").insertAdjacentHTML("beforeend", ' <em class="out-tag">Back tomorrow</em>');
+    if (row) row.classList.add("item--out"), row.querySelector(".item__name").insertAdjacentHTML("beforeend", ` <em class="out-tag">${backWhen(b.dataset.add) ? `Back ${backWhen(b.dataset.add)}` : "Sold out"}</em>`);
   });
 
   const add = (n, p, pre = false, l = 0, from = "") => {
@@ -337,7 +346,7 @@ $$("[data-smoke]").forEach(c => {
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-add]");
     if (a) {
-      if (soldOut(a.dataset.add)) return say("Sold out until tomorrow");
+      if (soldOut(a.dataset.add)) return say(`Sorry, ${outMsg(a.dataset.add)}`);
       const opt = a.closest(".item") && a.closest(".item").querySelector(".item__opt");
       const name = opt ? `${a.dataset.add} (${opt.value})` : a.dataset.add;
       add(name, +a.dataset.price);
@@ -368,7 +377,7 @@ $$("[data-smoke]").forEach(c => {
   $$("[data-upsell-go]").forEach(b => b.addEventListener("click", () => { upsell.hidden = true; track("upsell_done", { drinks: cart.filter(i => isDrink(i.n)).length }); send.click(); }));
   send.addEventListener("click", () => {
     const gone = cart.filter(i => !i.pre && soldOut(i.n));
-    if (gone.length) { cart = cart.filter(i => !gone.includes(i)); save(); render(); return say(`${gone.map(i => i.n).join(", ")} sold out until tomorrow, removed from your order`); }
+    if (gone.length) { cart = cart.filter(i => !gone.includes(i)); save(); render(); return say(`${gone.map(i => i.n).join(", ")} ${outMsg(gone[0].n)}, removed from your order`); }
     if (!cart.some(i => i.pre)) {
       slots();
       if (slotSel.dataset.lost) { say("That time slot has passed, please pick another"); slotSel.focus(); return; }
@@ -414,7 +423,7 @@ $$("[data-smoke]").forEach(c => {
   form.addEventListener("change", e => { if (e.target.name === "mode") { syncMode(); render(); } if (e.target.name === "zone") render(); });
 
   const cSide = $("[data-chuck-side]"), cAdd = $("[data-chuck-add]");
-  if (cAdd && soldOut("Smoked Chuck plate")) { cAdd.disabled = true; cAdd.classList.add("is-out"); cAdd.textContent = "Sold out today, back tomorrow"; cSide.disabled = true; }
+  if (cAdd && soldOut("Smoked Chuck plate")) { cAdd.disabled = true; cAdd.classList.add("is-out"); cAdd.textContent = backWhen("Smoked Chuck plate") ? `Sold out, back ${backWhen("Smoked Chuck plate")}` : "Sold out"; cSide.disabled = true; }
   if (cAdd) cAdd.addEventListener("click", () => { add(`Smoked Chuck plate with ${cSide.value}`, 250, false, 60, "2026-12-08"); open(); });
 
   const wSel = $("[data-whole-weight]"), wEst = $("[data-whole-est]"), wAdd = $("[data-whole-add]");
